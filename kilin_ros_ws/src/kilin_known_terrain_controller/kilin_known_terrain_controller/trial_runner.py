@@ -352,37 +352,71 @@ class TrialRunner:
                 f"Controller exited with status {returncode}; read {self._log_location('controller')}"
             )
 
+    @staticmethod
+    def _process_group_exists(process_group_id: int) -> bool:
+        """Return whether the dedicated session still has any process in it."""
+        try:
+            # Signal 0 performs no action, but POSIX still checks that the
+            # process group exists.  This catches children left behind after
+            # the ros2 wrapper process itself has exited.
+            os.killpg(process_group_id, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def _wait_for_process_group_exit(self, process_group_id: int, timeout_s: float) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while self._process_group_exists(process_group_id):
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.1)
+        return True
+
+    @staticmethod
+    def _signal_process_group(process: subprocess.Popen[Any], signal_number: int) -> None:
+        """Signal every descendant started for one trial component.
+
+        ``_start`` uses ``start_new_session=True``.  Therefore its child PID
+        is also the process-group ID and signalling it reaches the ros2 CLI,
+        launch manager, and all launched nodes.  Signalling only the CLI lets
+        it exit while a node keeps running as an orphan.
+        """
+        os.killpg(process.pid, signal_number)
+
     def stop(self) -> None:
         for name, process, stream, tee_thread in reversed(self.processes):
-            if process.poll() is None:
+            process_group_exists = self._process_group_exists(process.pid)
+            if process.poll() is None or process_group_exists:
                 self._runner_log(f"Stopping {name}")
                 try:
-                    # For ``ros2 launch``, signal the launch manager only.
-                    # It owns the ordered ROS shutdown of its child nodes.
-                    # Broadcasting SIGINT to the whole process group races
-                    # that manager and has made the Livox driver terminate
-                    # uncleanly in real trials.
-                    process.send_signal(signal.SIGINT)
+                    # Deliver SIGINT to the complete component session.  ROS
+                    # nodes receive their normal shutdown signal directly,
+                    # rather than relying on Humble's launch-wrapper signal
+                    # forwarding behaviour.
+                    self._signal_process_group(process, signal.SIGINT)
                 except ProcessLookupError:
-                    # The launch process already exited.
+                    # Both the wrapper and all descendants already exited.
                     pass
-                try:
-                    process.wait(timeout=8.0)
-                except subprocess.TimeoutExpired:
+                if not self._wait_for_process_group_exit(process.pid, 8.0):
                     self._runner_log(f"Escalating {name} to SIGTERM after 8.0 s")
                     try:
-                        os.killpg(process.pid, signal.SIGTERM)
+                        self._signal_process_group(process, signal.SIGTERM)
                     except ProcessLookupError:
                         pass
-                    try:
-                        process.wait(timeout=3.0)
-                    except subprocess.TimeoutExpired:
+                    if not self._wait_for_process_group_exit(process.pid, 3.0):
                         self._runner_log(f"Escalating {name} to SIGKILL after 3.0 s")
                         try:
-                            os.killpg(process.pid, signal.SIGKILL)
+                            self._signal_process_group(process, signal.SIGKILL)
                         except ProcessLookupError:
                             pass
-                        process.wait(timeout=3.0)
+                        self._wait_for_process_group_exit(process.pid, 3.0)
+                # Reap the wrapper once the session is gone.  Do not use this
+                # as the shutdown criterion: it cannot tell us whether a
+                # launched child was orphaned.
+                try:
+                    process.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    pass
             returncode = process.poll()
             if returncode is not None:
                 self._runner_log(f"{name} stopped with exit status {returncode}")

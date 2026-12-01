@@ -1,9 +1,10 @@
 from pathlib import Path
+import signal
 
 import pytest
 import yaml
 
-from kilin_known_terrain_controller.trial_runner import load_trial_config
+from kilin_known_terrain_controller.trial_runner import TrialRunner, load_trial_config
 
 
 def _write_trial(tmp_path: Path, recording: dict, mapper: dict | None = None) -> None:
@@ -72,3 +73,50 @@ def test_trial_config_rejects_console_directory_outside_trial(tmp_path):
     config_path.write_text(yaml.safe_dump(config))
     with pytest.raises(ValueError, match="console_logging.directory"):
         load_trial_config(tmp_path)
+
+
+class _StoppedProcess:
+    def __init__(self, pid: int):
+        self.pid = pid
+        self.running = True
+
+    def poll(self):
+        return None if self.running else 0
+
+    def wait(self, timeout):
+        self.running = False
+        return 0
+
+
+def test_runner_stops_the_complete_component_process_group(tmp_path, monkeypatch):
+    _write_trial(tmp_path, {"enabled": True, "mode": "all"})
+    runner = TrialRunner(tmp_path, load_trial_config(tmp_path), allow_armed=False)
+    fastlio = _StoppedProcess(1001)
+    rosbag = _StoppedProcess(1002)
+    runner.processes = [
+        ("fastlio", fastlio, None, None),
+        ("rosbag", rosbag, None, None),
+    ]
+    # Model the observed failure: each ros2 wrapper has exited, but its
+    # launched child is still alive in the component's process group.
+    fastlio.running = False
+    rosbag.running = False
+    group_alive = {1001: True, 1002: True}
+    signals = []
+
+    def fake_killpg(process_group_id, signal_number):
+        signals.append((process_group_id, signal_number))
+        if signal_number != 0:
+            group_alive[process_group_id] = False
+
+    monkeypatch.setattr("kilin_known_terrain_controller.trial_runner.os.killpg", fake_killpg)
+    monkeypatch.setattr(
+        runner, "_process_group_exists", lambda process_group_id: group_alive[process_group_id]
+    )
+
+    runner.stop()
+
+    # Every component owns a dedicated session, so SIGINT reaches its wrapper
+    # and all nodes it started.  This prevents orphaned controller, mapper,
+    # and Livox processes from contaminating the next trial.
+    assert signals == [(1002, signal.SIGINT), (1001, signal.SIGINT)]
