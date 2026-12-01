@@ -56,6 +56,10 @@ public:
         pub_position_cmd_ = this->create_publisher<std_msgs::msg::Float64MultiArray>(
             "/isaac/position_cmd", 10);
 
+        // One stamped packet for deterministic offline CSV synchronization.
+        pub_csv_targets_ = this->create_publisher<std_msgs::msg::Float64MultiArray>(
+            "/isaac/csv_motor_targets", 10);
+
         // Isaac JointState is translated back into the same feedback contract
         // exposed by the real Kilin ROS bridge.
         pub_motor_state_ = this->create_publisher<kilin_msgs::msg::MotorStateStamped>(
@@ -433,8 +437,17 @@ private:
             steering_convert(msg->module_d.steering.position, "RR")  // RR_steering
         };
         pub_position_cmd_->publish(position_msg);
+        auto packet = std_msgs::msg::Float64MultiArray();
+        packet.data = {double(msg->header.seq), double(msg->header.time.sec),
+                       double(msg->header.time.nanosec),
+                       double(msg->module_a.hub.motor_mode), double(msg->module_b.hub.motor_mode),
+                       double(msg->module_c.hub.motor_mode), double(msg->module_d.hub.motor_mode)};
+        packet.data.insert(packet.data.end(), position_msg.data.begin(), position_msg.data.end());
+        packet.data.insert(packet.data.end(), wheel_vel_msg.data.begin(), wheel_vel_msg.data.end());
+        pub_csv_targets_->publish(packet);
     }
 
+    rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr pub_csv_targets_;
     rclcpp::Subscription<kilin_msgs::msg::MotorCmdStamped>::SharedPtr sub_motor_cmd_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr pub_wheel_velocity_;
     rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr pub_position_cmd_;

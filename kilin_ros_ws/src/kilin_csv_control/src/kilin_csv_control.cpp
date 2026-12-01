@@ -37,6 +37,7 @@ public:
         this->declare_parameter<std::string>("csv_path", "gait.csv");
         this->declare_parameter<double>("rate_hz", 100.0);
         this->declare_parameter<double>("delay_start_sec", 3.0);
+        this->declare_parameter<bool>("enable_gpio_trigger", true);
 
         // Trigger GPIO params (ACTIVE-LOW: LOW=ON, HIGH=OFF)
         this->declare_parameter<std::string>("trigger_chip", "/dev/gpiochip0");
@@ -150,6 +151,7 @@ private:
     }
 
     void triggerOn() {
+        if (!this->get_parameter("enable_gpio_trigger").as_bool()) return;
         if (!initTriggerGPIO()) {
             RCLCPP_WARN(get_logger(), "Trigger ON skipped (GPIO not ready).");
             return;
