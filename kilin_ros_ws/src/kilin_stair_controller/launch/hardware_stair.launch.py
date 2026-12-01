@@ -25,7 +25,8 @@ def generate_launch_description():
                 "controller_config",
                 default_value=PathJoinSubstitution(
                     [
-                        FindPackageShare("kilin_stair_controller"),
+                        EnvironmentVariable("HOME"),
+                        "kilin_ws",
                         "config",
                         "stair_controller_hardware.yaml",
                     ]

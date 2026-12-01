@@ -1,0 +1,66 @@
+kilin_stair_controller:
+  ros__parameters:
+    rate_hz: 100.0
+    delay_start_sec: 3.0
+    arm_enabled: true
+    # Duration and watchdog apply to each rotate/retract/extend waypoint.
+    arm_timeout_sec: 18.0
+    arm_ptp_duration_sec: 3.0
+    arm_action_name: /kinova_joint_ptp
+    # fixed_phase uses the four poses below. com_closed_loop instead reads
+    # /kilin/balance_state, predicts an initial alpha, then uses 5% fine-tune steps.
+    arm_control_mode: com_closed_loop
+    balance_state_topic: /kilin/balance_state
+    stability_state_topic: /kilin/stability_state
+    terrain_state_topic: /kilin/stair_terrain
+    # Forwarded by kilin_panel to the hardware bridge's /motor/command input.
+    command_topic: /kilin/motor_cmd_raw
+    require_start_service: true
+    require_command_subscriber: true
+    balance_state_timeout_sec: 0.5
+    # Isaac balance publisher supplies the simulated base-to-world attitude
+    # (ground-truth equivalent of the IMU orientation used by the controller).
+    require_balance_orientation: true
+    # Raised from 10 mm after the final alex_v2 phase-4 test showed RR
+    # unloading also drove FL support force to zero around the FR-RL diagonal.
+    com_safe_margin_m: 0.015
+    com_alpha_step: 0.05
+    com_safe_hold_sec: 0.3
+    # Simulation trial: after J1 settles at alpha=0, recompute COM and use the
+    # fitted URDF/FK Delta-COM model for a deliberately conservative first
+    # extension command. The measured 15 mm release condition is unchanged.
+    com_use_inverse_initial_alpha: true
+    com_inverse_target_margin_m: 0.014
+    # Require one measured +0.05 refinement after inverse. Full extension may
+    # still release at 15 mm so RL cannot deadlock on an unreachable 20 mm goal.
+    com_inverse_min_refinement_steps: 1
+    # Used only as a fallback when orientation_valid is false.
+    amr_yaw_in_world_deg: 0.0
+    # Kinova base +X is aligned with AMR +X in simulation. The hardware base
+    # is mounted with a 180 deg yaw and must override this value on the Jetson.
+    arm_base_yaw_offset_deg: 0.0
+    # Normal pose used whenever arm_phase is 0.
+    standard_pose_deg: [0.0, -85.94, 0.0, 147.0, 0.0, 22.92, 0.0]
+    full_extension_pose_deg: [0.0, 90.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    # Kinova Gen3 7-DOF pose order and URDF joint limits (degrees):
+    # [J1, J2, J3, J4, J5, J6, J7]
+    #  J1: continuous
+    #  J2: -128.34 to +128.34 deg  (URDF: -2.24 to +2.24 rad)
+    #  J3: continuous
+    #  J4: -147.25 to +147.25 deg  (URDF: -2.57 to +2.57 rad)
+    #  J5: continuous
+    #  J6: -119.75 to +119.75 deg  (URDF: -2.09 to +2.09 rad)
+    #  J7: continuous
+    # Keep limited joints a few degrees away from their limits so the
+    # target-reached tolerance can be satisfied reliably.
+    # arm_phase 0 uses standard_pose_deg; phases 1-4 name the leg that is moving:
+    # 1=front-left, 2=front-right, 3=rear-left, 4=rear-right.
+    # The new left/right values start as copies of the previously tested
+    # front/rear poses; tune each corner independently from here.
+    front_left_pose_deg: [135.0, 90.0, 0.0, -40.0, 0.0, 90.0, 0.0]
+    front_right_pose_deg: [-135.0, 90.0, 0.0, -40.0, 0.0, 90.0, 0.0]
+    rear_left_pose_deg: [45.0, 100.0, 0.0, 0.0, 0.0, 90.0, 0.0]
+    rear_right_pose_deg: [-45.0, 90.0, 0.0, -40.0, 0.0, 90.0, 0.0]
+    invert_ab_hips_on_hardware: false
+    trigger_chip: /dev/gpiochip0
+    trigger_line: 112

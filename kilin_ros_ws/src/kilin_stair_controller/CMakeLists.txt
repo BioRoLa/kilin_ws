@@ -38,7 +38,7 @@ install(PROGRAMS scripts/generate_stair_csv.py
   RENAME generate_stair_csv
 )
 install(DIRECTORY include/ DESTINATION include)
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)

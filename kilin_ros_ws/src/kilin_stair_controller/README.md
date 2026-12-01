@@ -71,8 +71,8 @@ model to command a model-based initial alpha. If the measured margin is still
 insufficient, it continues with the existing `com_alpha_step` increments.
 When `com_inverse_target_relative_to_release` is true, the feedforward target is
 the active phase release margin minus `com_inverse_target_margin_offset_m`.
-Hardware inverse experiments use a 1 mm offset, producing FL/FR/RL/RR targets
-of 24/22/14/24 mm. The older absolute `com_inverse_target_margin_m` remains
+The hardware inverse configuration uses a 1 mm offset, producing FL/FR/RL/RR
+targets of 24/21/9/14 mm. The older absolute `com_inverse_target_margin_m` remains
 available when relative mode is false. `com_inverse_min_refinement_steps`
 requires a minimum number of measured fine-tune steps before release. Full
 extension is exempt from the mandatory-step count, so a phase such as RL can
@@ -306,7 +306,7 @@ ros2 launch kilin_stair_controller hardware_inverse_stair.launch.py \
 ```
 
 At startup, confirm that the controller reports inverse initial alpha enabled
-and inverse target margins `[24.0, 22.0, 14.0, 24.0]` mm before calling the
+and inverse target margins `[24.0, 21.0, 9.0, 14.0]` mm before calling the
 start service.
 
 Launching does not move the robot. Verify fresh inputs and gravity-aligned
@@ -349,11 +349,21 @@ replace the requirement to start the Isaac trajectory adapter and press Play;
 Use `ptp_config:=/absolute/path/to/joint_ptp.yaml` to select another JointPtp
 server configuration.
 
-During pose tuning, place parameter files under `~/kilin_ws/config` and select
-one with `config_name`. YAML changes then require only a node restart, not a
-package rebuild. Use `config_dir` only when loading a file from another folder.
-The package config remains the version-controlled reference; after pose values
-are finalized, copy the accepted values back to it.
+The launch files load these version-controlled controller settings directly from
+`~/kilin_ws/config`:
+
+| Launch file | Default controller YAML |
+| --- | --- |
+| `launch.py` | `stair_controller.yaml` |
+| `hardware_stair.launch.py` | `stair_controller_hardware.yaml` |
+| `hardware_inverse_stair.launch.py` | `stair_controller_hardware_inverse.yaml` |
+
+For local tuning, copy the baseline to a `*.local.yaml` file in that directory.
+The simulation launch selects it with `config_name`; use `config_dir` for a
+different directory. The hardware launches take a full path via
+`controller_config`. If your checkout is located elsewhere, use the same
+arguments to point to its `config/` directory. Restart the controller after
+editing a YAML file to load the new values.
 
 The current hardware was verified with all four physical hips at zero and no
 A/B sign mismatch. Its configuration therefore sets
