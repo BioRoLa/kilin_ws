@@ -1,0 +1,10 @@
+kilin_stm32_bridge:
+  ros__parameters:
+    stm32_ip: "192.168.0.154"
+    stm32_port: 46001
+    local_ip: "0.0.0.0"
+    communication_hz: 1000
+    time_sync_hz: 1
+    feedback_timeout_ms: 100
+    module_order: ["A", "B", "C", "D"]
+    hub_kt: 0.375

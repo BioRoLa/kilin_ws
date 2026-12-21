@@ -6,6 +6,13 @@ endif()
 
 add_executable(kilin_ros2_bridge kilin_ros2_bridge.cpp)
 
+add_executable(kilin_stm32_bridge kilin_stm32_bridge.cpp)
+target_compile_features(kilin_stm32_bridge PRIVATE cxx_std_17)
+target_include_directories(kilin_stm32_bridge PRIVATE ${PROJECT_SOURCE_DIR}/include)
+ament_target_dependencies(kilin_stm32_bridge rclcpp kilin_msgs)
+target_link_libraries(kilin_stm32_bridge Threads::Threads)
+install(TARGETS kilin_stm32_bridge DESTINATION lib/${PROJECT_NAME})
+
 add_executable(test_motor_cmd_pub test_motor_cmd_pub.cpp)
 
 add_executable(motor_cmd_pub_ui motor_cmd_pub_ui.cpp)

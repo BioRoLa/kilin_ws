@@ -13,6 +13,10 @@ find_package(geometry_msgs REQUIRED)
 find_package(kilin_msgs REQUIRED)
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(stm32_agent test/test_stm32_agent.py TIMEOUT 35
+    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/src)
+
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files
@@ -31,5 +35,9 @@ set(CMAKE_PREFIX_PATH "/opt/ros/humble;${LOCAL_PACKAGE_PATH}")
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/common.cmake)
 
 add_subdirectory(src)
+
+install(PROGRAMS src/kilin_stm32_virtual_agent.py
+  DESTINATION lib/${PROJECT_NAME} RENAME kilin_stm32_virtual_agent)
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 ament_package()

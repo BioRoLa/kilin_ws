@@ -19,7 +19,7 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resources/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        ('share/' + package_name + '/launch', ['launch/launch.py']),
+        ('share/' + package_name + '/launch', ['launch/launch.py', 'launch/stm32.launch.py']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

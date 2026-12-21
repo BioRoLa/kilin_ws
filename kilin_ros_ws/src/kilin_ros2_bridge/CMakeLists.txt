@@ -13,6 +13,12 @@ find_package(geometry_msgs REQUIRED)
 find_package(kilin_msgs REQUIRED)
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_conversion test/test_conversion.cpp)
+  target_compile_features(test_conversion PRIVATE cxx_std_17)
+  target_include_directories(test_conversion PRIVATE include)
+  ament_target_dependencies(test_conversion kilin_msgs)
+
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
   # comment the line when a copyright and license is added to all source files
@@ -32,7 +38,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/cmake/common.cmake)
 
 add_subdirectory(src)
 
-install(DIRECTORY launch
+install(DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME}
 )
 

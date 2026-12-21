@@ -13,6 +13,9 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>PyQt5</exec_depend>
   <exec_depend>kilin_msgs</exec_depend>
+  <exec_depend>kilin_ros2_bridge</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>
